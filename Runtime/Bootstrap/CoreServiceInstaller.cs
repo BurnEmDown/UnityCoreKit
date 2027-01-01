@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityCoreKit.Runtime.Core.DefaultServices;
+using UnityCoreKit.Runtime.Core.DefaultServices.Audio;
 using UnityCoreKit.Runtime.Core.Interfaces;
 using UnityCoreKit.Runtime.Core.Services;
 using UnityCoreKit.Runtime.Core.StubServices;
@@ -7,6 +8,7 @@ using UnityCoreKit.Runtime.Core.Utils;
 using UnityCoreKit.Runtime.UserInteractions;
 using UnityCoreKit.Runtime.UserInteractions.Services;
 using UnityEngine;
+using UnityEngine.Audio;
 using static UnityCoreKit.Runtime.Core.Services.CoreServices;
 using Logger = UnityCoreKit.Runtime.Core.Utils.Logs.Logger;
 
@@ -14,7 +16,7 @@ namespace UnityCoreKit.Runtime.Bootstrap
 {
     /// <summary>
     /// Registers UnityCoreKit's default services, with stubs for services that need
-    /// a third-party SDK (audio, localization, analytics, remote config, crash reporting).
+    /// a third-party SDK (localization, analytics, remote config, crash reporting).
     /// </summary>
     /// <remarks>
     /// Put this installer first in the <see cref="Loader"/>'s list. Installers after it can
@@ -24,14 +26,31 @@ namespace UnityCoreKit.Runtime.Bootstrap
     [CreateAssetMenu(fileName = "CoreServiceInstaller", menuName = "UnityCoreKit/Installers/Core Services", order = 0)]
     public class CoreServiceInstaller : ServiceInstaller
     {
+        [Header("Object factory")]
         [Tooltip("Non-addressable prefabs that the object factory can create by key.")]
         [SerializeField] private List<PrefabEntry> prefabEntries = new();
 
+        [Header("Networking")]
         [Tooltip("Base URL of your backend API, without a trailing slash.")]
         [SerializeField] private string baseUrl = "https://api.example.com";
 
         [Tooltip("Logical endpoint names mapped to paths relative to the base URL.")]
         [SerializeField] private List<ApiEndpointEntry> apiEndpoints = new();
+
+        [Header("Settings defaults (first run and reset)")]
+        [SerializeField, Range(0f, 1f)] private float defaultMusicVolume = 1f;
+        [SerializeField, Range(0f, 1f)] private float defaultSfxVolume = 1f;
+        [SerializeField] private bool defaultHapticsEnabled = true;
+
+        [Header("Audio")]
+        [Tooltip("Maps sound keys to clips. Without one, the audio manager logs a warning for every sound.")]
+        [SerializeField] private AudioLibrary audioLibrary;
+
+        [Tooltip("Optional. Needs 'Music' and 'SFX' groups, and exposed 'MusicVolume' and 'SfxVolume' parameters.")]
+        [SerializeField] private AudioMixer audioMixer;
+
+        [Tooltip("How many sound effects can play at once.")]
+        [SerializeField, Min(1)] private int maxSfxVoices = 16;
 
         /// <inheritdoc />
         public override void Install()
@@ -58,8 +77,18 @@ namespace UnityCoreKit.Runtime.Bootstrap
             // Persistence / save system
             Register<ISaveSystem>(new JsonFileSaveSystem());
 
-            // Audio & localization (stubs by default)
-            Register<IAudioManager>(new StubAudioManager());
+            // Settings and audio are created on first use, so they pick up a save system or settings
+            // service that a later installer registers instead of these.
+            var settingsDefaults = new SettingsData
+            {
+                MusicVolume = defaultMusicVolume,
+                SfxVolume = defaultSfxVolume,
+                HapticsEnabled = defaultHapticsEnabled,
+            };
+            Register<ISettingsService>(() => new DefaultSettingsService(Get<ISaveSystem>(), settingsDefaults));
+            Register<IAudioManager>(() => AudioManager.Create(audioLibrary, Get<ISettingsService>(), audioMixer, maxSfxVoices));
+
+            // Localization (stub by default)
             Register<ILocalizationService>(new StubLocalizationService());
 
             // Scene loading & time service
