@@ -1,134 +1,145 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using UnityCoreKit.Runtime.Core.DefaultServices;
-using UnityCoreKit.Runtime.Core.Interfaces;
-using UnityCoreKit.Runtime.Core.Services;
-using UnityCoreKit.Runtime.Core.StubServices;
-using UnityCoreKit.Runtime.Core.Utils;
-using UnityCoreKit.Runtime.UserInteractions;
-using UnityCoreKit.Runtime.UserInteractions.Services;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using static UnityCoreKit.Runtime.Core.Services.CoreServices;
+using Logger = UnityCoreKit.Runtime.Core.Utils.Logs.Logger;
 
 namespace UnityCoreKit.Runtime.Bootstrap
 {
     /// <summary>
-    /// Bootstraps core services on startup and keeps itself alive
-    /// until the first non-bootstrap scene is loaded.
+    /// Bootstraps services on startup by running a list of <see cref="ServiceInstaller"/>s,
+    /// and keeps itself alive until the first non-bootstrap scene is loaded.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Installers run in list order: first every installer's <see cref="ServiceInstaller.Install"/>,
+    /// then every installer's <see cref="ServiceInstaller.InitializeAsync"/>, one at a time.
+    /// Later installers override services registered by earlier ones.
+    /// </para>
+    /// <para>
+    /// If no installers are assigned, a default <see cref="CoreServiceInstaller"/> is used,
+    /// so the Loader works without any setup.
+    /// </para>
+    /// </remarks>
     public class Loader : MonoBehaviour
     {
-        // Add non-addressable prefabs here via Inspector if they need to be created via factory
-        [SerializeField] private List<PrefabEntry> prefabEntries;
-        
-        // Set the base URL for your backend API here
-        [SerializeField] private string baseUrl = "https://api.example.com";
+        [Tooltip("Run in order. Later installers override services registered by earlier ones. " +
+                 "If empty, a default CoreServiceInstaller is used.")]
+        [SerializeField] private List<ServiceInstaller> installers = new();
 
-        // Set your api endpoint mappings here for networking
-        [SerializeField] private Dictionary<string, string> apiMap;
-        
-        private Dictionary<string, GameObject> prefabMap;
-        
+        [Tooltip("Maximum seconds to wait for each installer's InitializeAsync before continuing startup.")]
+        [Min(0f)]
+        [SerializeField] private float initializeTimeoutSeconds = 10f;
+
+        private readonly List<ServiceInstaller> activeInstallers = new();
+
         private void Awake()
         {
             DontDestroyOnLoad(gameObject);
-            
-            InitializePrefabMap();
 
             SceneManager.sceneLoaded += OnSceneLoaded;
 
-            RegisterServices();
+            InstallServices();
 
-            // Kick off initialization flow (including async stuff like Firebase)
+            // Kick off asynchronous initialization (e.g. SDK dependency checks)
             StartCoroutine(BootstrapCoroutine());
         }
 
-        private void InitializePrefabMap()
+        /// <summary>
+        /// Runs <see cref="ServiceInstaller.Install"/> on every installer, in order.
+        /// </summary>
+        private void InstallServices()
         {
-            prefabMap = new Dictionary<string, GameObject>();
-            foreach (var entry in prefabEntries)
+            activeInstallers.Clear();
+
+            if (installers != null)
             {
-                prefabMap[entry.key] = entry.prefab;
+                foreach (var installer in installers)
+                {
+                    if (installer != null)
+                        activeInstallers.Add(installer);
+                }
+            }
+
+            if (activeInstallers.Count == 0)
+            {
+                Logger.LogWarning("[Loader] No installers assigned. Using a default CoreServiceInstaller.");
+                activeInstallers.Add(ScriptableObject.CreateInstance<CoreServiceInstaller>());
+            }
+
+            foreach (var installer in activeInstallers)
+            {
+                try
+                {
+                    installer.Install();
+                }
+                catch (Exception e)
+                {
+                    Logger.LogError($"[Loader] {GetInstallerName(installer)}.Install failed.");
+                    Logger.LogException(e);
+                }
             }
         }
 
         /// <summary>
-        /// Registers all core services in the service container.
-        /// </summary>
-        private void RegisterServices()
-        {
-            // Core event system
-            Register<IEventsManager>(new EventsManager());
-            Register<IEventListenerManager>(new EventListenerManager(Get<IEventsManager>()));
-
-            // User Interactions Events Sub-system
-            Register<IUserInteractions>(new UserInteractionsService(Get<IEventsManager>(), Get<IEventListenerManager>()));
-            
-            //Object creation (Addressables + non-addressable prefabs)
-            Register<IObjectFactory>(() =>
-            {
-                var addressablesFactory = new AddressablesFactory();
-                var prefabFactory = new PrefabFactory(prefabMap);
-                return new CompositeFactory(addressablesFactory, prefabFactory);
-            });
-
-            // Pooling depends on IObjectFactory
-            Register<IPoolManager>(new PoolManager(Get<IObjectFactory>()));
-
-            // Persistence / save system
-            Register<ISaveSystem>(new JsonFileSaveSystem());
-
-            // Audio & localization (stubs by default)
-            Register<IAudioManager>(new StubAudioManager());
-            Register<ILocalizationService>(new StubLocalizationService());
-
-            // Scene loading & time service
-            Register<ISceneLoader>(new DefaultSceneLoader());
-            Register<ITimeService>(new DefaultTimeService());
-            
-            // Networking
-            Register<INetworkManager>(new DefaultNetworkManager(baseUrl, apiMap));
-
-            // Analytics / remote config / crash reporting (stubs for now)
-            Register<IAnalyticsService>(new StubAnalyticsService());
-            Register<IRemoteConfigService>(new StubRemoteConfigService());
-            Register<ICrashReportingService>(new StubCrashReportingService());
-        }
-
-        /// <summary>
-        /// Handles any asynchronous initialization (e.g., Firebase) and then 
-        /// continues with the next step (such as loading the main menu scene).
+        /// Awaits each installer's <see cref="ServiceInstaller.InitializeAsync"/> in order,
+        /// with a timeout per installer, then calls <see cref="OnInitComplete"/>.
         /// </summary>
         private IEnumerator BootstrapCoroutine()
         {
-#if FIREBASE_INSTALLED
-            // If FirebaseInitializer.InitializeAsync() returns a Task, we can wait on it like this:
-            var initTask = FirebaseInitializer.InitializeAsync();
-            while (!initTask.IsCompleted)
+            foreach (var installer in activeInstallers)
             {
-                yield return null;
-            }
+                Task initTask;
+                try
+                {
+                    initTask = installer.InitializeAsync() ?? Task.CompletedTask;
+                }
+                catch (Exception e)
+                {
+                    Logger.LogError($"[Loader] {GetInstallerName(installer)}.InitializeAsync failed.");
+                    Logger.LogException(e);
+                    continue;
+                }
 
-            // Optional: handle exceptions
-            if (initTask.Exception != null)
-            {
-                // log or handle errors here
-                Debug.LogException(initTask.Exception);
+                float deadline = Time.realtimeSinceStartup + initializeTimeoutSeconds;
+                while (!initTask.IsCompleted && Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                }
+
+                if (!initTask.IsCompleted)
+                {
+                    Logger.LogWarning($"[Loader] {GetInstallerName(installer)} did not finish initializing " +
+                                      $"within {initializeTimeoutSeconds}s. Continuing startup.");
+                }
+                else if (initTask.Exception != null)
+                {
+                    Logger.LogError($"[Loader] {GetInstallerName(installer)}.InitializeAsync failed.");
+                    Logger.LogException(initTask.Exception);
+                }
             }
-#endif
 
             OnInitComplete();
-            yield return null;
         }
 
+        /// <summary>
+        /// Called once all installers have initialized (or timed out).
+        /// Override to continue startup, e.g. by loading the first scene.
+        /// </summary>
         public virtual void OnInitComplete()
         {
             // TODO: load your first scene here (if Loader lives in a dedicated bootstrap scene)
             // Example:
             // SceneManager.LoadScene("MainMenu");
         }
-        
+
+        private static string GetInstallerName(ServiceInstaller installer)
+        {
+            return string.IsNullOrEmpty(installer.name) ? installer.GetType().Name : installer.name;
+        }
+
         private void OnSceneLoaded(Scene loadedScene, LoadSceneMode loadMode)
         {
             // If this is not the bootstrap scene (index 0), destroy Loader
@@ -137,7 +148,7 @@ namespace UnityCoreKit.Runtime.Bootstrap
                 Destroy(gameObject);
             }
         }
-        
+
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;

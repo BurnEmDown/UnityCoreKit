@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityCoreKit.Runtime.Core.Interfaces;
 using Logger = UnityCoreKit.Runtime.Core.Utils.Logs.Logger;
@@ -35,7 +36,20 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices.Firebase
     /// </remarks>
     public class FirebaseRemoteConfigService : IRemoteConfigService
     {
+        private readonly IDictionary<string, object> _defaults;
         private bool _initialized;
+
+        /// <summary>
+        /// Creates a new <see cref="FirebaseRemoteConfigService"/>.
+        /// </summary>
+        /// <param name="defaults">
+        /// Optional in-app default values, applied before fetching so that
+        /// keys always have a value even when the fetch fails.
+        /// </param>
+        public FirebaseRemoteConfigService(IDictionary<string, object> defaults = null)
+        {
+            _defaults = defaults ?? new Dictionary<string, object>();
+        }
 
         /// <summary>
         /// Initializes the Firebase Remote Config system, applies defaults,
@@ -45,7 +59,7 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices.Firebase
         /// <para>
         /// This method should be called once during application startup, typically
         /// from a bootstrap or initialization step (e.g. via
-        /// <see cref="_initialized"/>).
+        /// <see cref="FirebaseInitializer"/>).
         /// </para>
         ///
         /// <para>
@@ -55,7 +69,7 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices.Firebase
         ///   <item>Logs an initialization message.</item>
         ///   <item>Calls <c>SetDefaultsAsync</c> with the configured default values.</item>
         ///   <item>Performs a <c>FetchAsync</c> and then <c>ActivateAsync</c> on success.</item>
-        ///   <item>Sets <see cref="FirebaseInitializer"/> to <c>true</c> when activation completes.</item>
+        ///   <item>Marks the service as initialized when activation completes.</item>
         /// </list>
         ///
         /// <para>
@@ -71,8 +85,7 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices.Firebase
 
             Logger.Log("[RemoteConfig] Initializing Firebase Remote Config...");
 
-            // Assumes a 'defaults' collection is defined and populated elsewhere.
-            await FirebaseRemoteConfig.DefaultInstance.SetDefaultsAsync(defaults);
+            await FirebaseRemoteConfig.DefaultInstance.SetDefaultsAsync(_defaults);
 
             // Fetch and activate
             var fetchTask = FirebaseRemoteConfig.DefaultInstance.FetchAsync();
