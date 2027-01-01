@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 using UnityCoreKit.Runtime.Core.Interfaces;
-using UnityCoreKit.Runtime.Core.Utils;
 using UnityCoreKit.Runtime.Core.Utils.Logs;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine.Networking;
 
 namespace UnityCoreKit.Runtime.Core.DefaultServices
@@ -84,7 +84,7 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices
         }
 
         /// <inheritdoc />
-        public INetworkManager.ApiStatus GetApiStatus(JSONObject responseJSON)
+        public INetworkManager.ApiStatus GetApiStatus(JToken responseJSON)
         {
             if (responseJSON == null)
             {
@@ -92,19 +92,20 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices
             }
 
             // NOTE:
-            // This is intentionally minimal because JSONObject’s API and your backend
-            // response shape are project-specific.
+            // This is intentionally minimal because your backend's
+            // response shape is project-specific.
             //
             // Recommended pattern:
             // - Look for a numeric "statusCode" or string "status"
             // - Or look for a "success" boolean / "errorCode" field, etc.
             //
-            // Example (pseudo-code; adjust to your JSONObject implementation):
+            // Example:
             //
-            // if (responseJSON.HasField("statusCode"))
+            // if (responseJSON is JObject obj &&
+            //     obj.TryGetValue("statusCode", out var codeToken) &&
+            //     codeToken.Type == JTokenType.Integer)
             // {
-            //     int code = (int)responseJSON["statusCode"].n;
-            //     return MapStatusCode(code);
+            //     return MapStatusCode(codeToken.Value<long>());
             // }
             //
             // For now we assume success by default, and you can customize later.
@@ -164,15 +165,13 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices
                 throw new Exception($"Network error ({req.responseCode}): {req.error}");
             }
 
-            // Optionally, analyze JSON with JSONObject + GetApiStatus
-            JSONObject responseJsonObject = null;
+            // Optionally, analyze JSON with GetApiStatus
             try
             {
-                if (!string.IsNullOrEmpty(responseText))
+                if (!string.IsNullOrWhiteSpace(responseText))
                 {
-                    // Assumes your JSONObject has a constructor that accepts a JSON string.
-                    responseJsonObject = new JSONObject(responseText);
-                    var status = GetApiStatus(responseJsonObject);
+                    var responseJson = JToken.Parse(responseText);
+                    var status = GetApiStatus(responseJson);
 
                     if (status != INetworkManager.ApiStatus.OK)
                     {
@@ -183,7 +182,7 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices
             }
             catch (Exception e)
             {
-                Logger.LogWarning($"[Network] Failed to parse JSONObject or evaluate ApiStatus: {e}");
+                Logger.LogWarning($"[Network] Failed to parse response JSON or evaluate ApiStatus: {e}");
             }
 
             // Deserialize typed response

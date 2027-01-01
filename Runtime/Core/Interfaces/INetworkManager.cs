@@ -1,5 +1,5 @@
 using System.Threading.Tasks;
-using UnityCoreKit.Runtime.Core.Utils;
+using Newtonsoft.Json.Linq;
 
 namespace UnityCoreKit.Runtime.Core.Interfaces
 {
@@ -78,7 +78,7 @@ namespace UnityCoreKit.Runtime.Core.Interfaces
         /// Interprets a backend JSON response and maps it to a standardized
         /// <see cref="ApiStatus"/> value.
         /// </summary>
-        /// <param name="responseJSON">The raw server response payload.</param>
+        /// <param name="responseJSON">The server response payload, parsed as a Newtonsoft <see cref="JToken"/>.</param>
         /// <returns>
         /// A mapped <see cref="ApiStatus"/> describing the high-level result of the request.
         /// </returns>
@@ -94,7 +94,7 @@ namespace UnityCoreKit.Runtime.Core.Interfaces
         /// <c>status</c>, <c>errorCode</c>, <c>success</c>, <c>message</c>, etc.
         /// </para>
         /// </remarks>
-        ApiStatus GetApiStatus(JSONObject responseJSON);
+        ApiStatus GetApiStatus(JToken responseJSON);
 
         /// <summary>
         /// Sends a typed API request asynchronously and returns a typed response.
