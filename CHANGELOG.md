@@ -6,6 +6,8 @@ Breaking changes bump the major version.
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-01
+
 ### Added
 - **Service installers.** `ServiceInstaller` is a ScriptableObject base class that the `Loader` runs at startup. Installers run in list order, and later installers override services registered by earlier ones.
 - `CoreServiceInstaller` registers the default services and stubs that `Loader` used to register itself.
@@ -27,3 +29,6 @@ Breaking changes bump the major version.
 
 ### Removed
 - `JSONObject` (LGPL-licensed). Use Newtonsoft.Json instead.
+
+[Unreleased]: https://github.com/BurnEmDown/UnityCoreKit/compare/v2.0.0...dev
+[2.0.0]: https://github.com/BurnEmDown/UnityCoreKit/releases/tag/v2.0.0
