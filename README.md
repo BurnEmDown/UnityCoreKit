@@ -18,9 +18,11 @@ From your Unity project root (the folder that contains `Assets/`, `ProjectSettin
 ```bash
 cd /path/to/YourUnityProject
 
-git submodule add https://github.com/BurnEmDown/UnityCoreKit.git Assets/UnityCoreKit
+git submodule add -b master https://github.com/BurnEmDown/UnityCoreKit.git Assets/UnityCoreKit
 git commit -m "Add UnityCoreKit as submodule"
 ```
+`-b master` makes the submodule track the stable `master` branch. Active development happens on `dev` (the repo's default branch), which may contain unfinished work.
+
 This will create:
 ```
 YourUnityProject/
@@ -28,6 +30,13 @@ YourUnityProject/
     UnityCoreKit/   ← shared core code (submodule)
 ```
 Unity will compile everything in Assets/UnityCoreKit like normal scripts.
+
+To update to the latest stable version later:
+```bash
+git submodule update --remote Assets/UnityCoreKit
+git add Assets/UnityCoreKit
+git commit -m "Update UnityCoreKit"
+```
 
 ### 2️⃣ Install required Unity packages
 
