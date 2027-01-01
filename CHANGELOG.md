@@ -6,6 +6,8 @@ Breaking changes bump the major version.
 
 ## [Unreleased]
 
+## [2.1.0] - 2027-01-01
+
 ### Added
 - **Settings service.** `ISettingsService` with `DefaultSettingsService`, which stores volumes, haptics, language and per-game values through `ISaveSystem` in the `settings` slot. It raises `Changed` for every change, and saves unsaved changes when the app loses focus or quits.
 - **Audio manager.** `AudioManager` replaces `StubAudioManager` as the default `IAudioManager`. It plays music and pooled sound effects from an `AudioLibrary` asset, supports Addressable clips and an optional `AudioMixer`, follows the volume settings, and pauses music while the app is in the background.
@@ -43,5 +45,6 @@ Breaking changes bump the major version.
 ### Removed
 - `JSONObject` (LGPL-licensed). Use Newtonsoft.Json instead.
 
-[Unreleased]: https://github.com/BurnEmDown/UnityCoreKit/compare/v2.0.0...dev
+[Unreleased]: https://github.com/BurnEmDown/UnityCoreKit/compare/v2.1.0...dev
+[2.1.0]: https://github.com/BurnEmDown/UnityCoreKit/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/BurnEmDown/UnityCoreKit/releases/tag/v2.0.0
