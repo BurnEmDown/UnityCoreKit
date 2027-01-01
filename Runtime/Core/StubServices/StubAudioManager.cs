@@ -71,67 +71,67 @@ namespace UnityCoreKit.Runtime.Core.StubServices
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Logs the call. The stub plays nothing, so there is nothing to change.
         /// </summary>
         public void PauseMusic()
         {
-            throw new System.NotImplementedException("[Audio Stub] PauseMusic is not implemented.");
+            Logger.Log("[Audio Stub] PauseMusic()");
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Logs the call. The stub plays nothing, so there is nothing to change.
         /// </summary>
         public void ResumeMusic()
         {
-            throw new System.NotImplementedException("[Audio Stub] ResumeMusic is not implemented.");
+            Logger.Log("[Audio Stub] ResumeMusic()");
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Logs the call. The stub plays nothing, so there is nothing to change.
         /// </summary>
         public void StopSfx(string key)
         {
-            throw new System.NotImplementedException("[Audio Stub] StopSfx is not implemented.");
+            Logger.Log($"[Audio Stub] StopSfx: {key}");
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Logs the call. The stub plays nothing, so there is nothing to change.
         /// </summary>
         public void PauseAllSounds()
         {
-            throw new System.NotImplementedException("[Audio Stub] PauseAllSounds is not implemented.");
+            Logger.Log("[Audio Stub] PauseAllSounds()");
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Logs the call. The stub plays nothing, so there is nothing to change.
         /// </summary>
         public void ResumeAllSounds()
         {
-            throw new System.NotImplementedException("[Audio Stub] ResumeAllSounds is not implemented.");
+            Logger.Log("[Audio Stub] ResumeAllSounds()");
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Logs the call. The stub plays nothing, so there is nothing to change.
         /// </summary>
         public void MuteAll(bool mute)
         {
-            throw new System.NotImplementedException("[Audio Stub] MuteAll is not implemented.");
+            Logger.Log($"[Audio Stub] MuteAll: {mute}");
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Always returns <c>false</c>, because the stub never plays anything.
         /// </summary>
         public bool IsMusicPlaying()
         {
-            throw new System.NotImplementedException("[Audio Stub] IsMusicPlaying is not implemented.");
+            return false;
         }
 
         /// <summary>
-        /// Not implemented in the stub. Throws <see cref="System.NotImplementedException"/>.
+        /// Always returns <c>false</c>, because the stub never plays anything.
         /// </summary>
         public bool IsSfxPlaying(string key)
         {
-            throw new System.NotImplementedException("[Audio Stub] IsSfxPlaying is not implemented.");
+            return false;
         }
     }
 }

@@ -6,6 +6,19 @@ Breaking changes bump the major version.
 
 ## [Unreleased]
 
+### Added
+- **Settings service.** `ISettingsService` with `DefaultSettingsService`, which stores volumes, haptics, language and per-game values through `ISaveSystem` in the `settings` slot. It raises `Changed` for every change, and saves unsaved changes when the app loses focus or quits.
+- **Audio manager.** `AudioManager` replaces `StubAudioManager` as the default `IAudioManager`. It plays music and pooled sound effects from an `AudioLibrary` asset, supports Addressable clips and an optional `AudioMixer`, follows the volume settings, and pauses music while the app is in the background.
+- `CoreServiceInstaller` has new fields for default settings, the audio library, the mixer and the number of sound effect voices.
+- Edit Mode tests for the settings service and the audio manager, in `Tests/Editor`.
+
+### Changed
+- `CoreServiceInstaller` registers `ISettingsService` and `IAudioManager` lazily, so they use a save system or settings service that a later installer registers.
+- `UnityCoreKit.DefaultServices` now references Addressables.
+
+### Fixed
+- `StubAudioManager` no longer throws `NotImplementedException` from `PauseMusic`, `ResumeMusic`, `StopSfx`, `PauseAllSounds`, `ResumeAllSounds`, `MuteAll`, `IsMusicPlaying` or `IsSfxPlaying`.
+
 ## [2.0.0] - 2027-01-01
 
 ### Added

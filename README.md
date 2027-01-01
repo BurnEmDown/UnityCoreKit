@@ -80,7 +80,7 @@ Services are registered by **service installers**: ScriptableObject assets that 
 
 1. Create a bootstrap scene and put it first in **Build Settings** (index 0).
 2. Add an empty GameObject with the `Loader` component (`UnityCoreKit.Runtime.Bootstrap`).
-3. Create a core installer: **Assets → Create → UnityCoreKit → Installers → Core Services**. Set its prefab entries, base URL and API endpoints in the Inspector.
+3. Create a core installer: **Assets → Create → UnityCoreKit → Installers → Core Services**. Set its prefab entries, base URL, API endpoints, default settings and audio library in the Inspector.
 4. Add the installer to the Loader's **Installers** list.
 
 If the list is empty, the Loader uses a default `CoreServiceInstaller`, so services are available with no setup at all.
@@ -99,8 +99,8 @@ public class GameServiceInstaller : ServiceInstaller
 {
     public override void Install()
     {
-        // Replace the audio stub registered by CoreServiceInstaller
-        Register<IAudioManager>(new MyAudioManager());
+        // Replace the analytics stub registered by CoreServiceInstaller
+        Register<IAnalyticsService>(new MyAnalyticsService());
 
         // Register game-specific services
         Register<IInventory>(new Inventory(Get<ISaveSystem>()));
@@ -148,6 +148,7 @@ Supports:
   - ICrashReportingService
   - IRemoteConfigService
   - IAudioManager
+  - ISettingsService
   - ILocalizationService
   - ISaveSystem
   - ITimeService
@@ -272,24 +273,58 @@ saveSystem.Save("player", new PlayerData { Level = 3 });
 var loaded = saveSystem.Load("player", new PlayerData());
 ```
 
-## 🎵 Audio Service (Stub)
+## ⚙️ Settings Service
 
-IAudioManager default implementation:
-- Logs calls (play/stop/pause/etc.) via the Logger
-- Maintains SFX and music volume
-- Offers stubbed methods such as:
-  - PlaySfx
-  - PlayMusic
-  - StopMusic
-  - PauseMusic
-  - ResumeMusic
-  - MuteAll
-  - IsMusicPlaying, IsSfxPlaying
+`ISettingsService` stores the player's settings: music and sound effects volume, haptics, language, plus any per-game values (`GetBool`/`SetBool`, `GetInt`/`SetInt`, `GetFloat`/`SetFloat`, `GetString`/`SetString`).
 
-You can later replace StubAudioManager with:
-- A mixer-based system
-- An Addressables-backed audio provider
-- Third-party audio integration
+```csharp
+var settings = Get<ISettingsService>();
+
+// A settings screen only changes values. The audio manager reacts right away.
+musicSlider.onValueChanged.AddListener(v => settings.MusicVolume = v);
+settings.SetBool("leftHanded", true);
+
+// Persist when the screen closes.
+settings.Save();
+
+// React to any change.
+settings.Changed += key =>
+{
+    if (key == SettingsKeys.Language) RefreshTexts();
+};
+```
+
+- `DefaultSettingsService` stores the settings through `ISaveSystem` in the `settings` slot.
+- Changes stay in memory until `Save()` is called. Unsaved changes are also saved when the app loses focus (including going to the background on mobile) and when it quits.
+- Volumes are clamped between 0 and 1. Setting a value to what it already is doesn't raise `Changed`.
+- `ResetToDefaults()` restores everything, including per-game values.
+- First-run defaults for volume and haptics are set on the `CoreServiceInstaller`.
+- An empty `Language` means the player hasn't picked one, so follow the device language.
+
+## 🎵 Audio Manager
+
+`AudioManager` is the default `IAudioManager`. It plays music on one audio source, and sound effects on a pool of audio sources.
+
+**Setup:**
+1. Create a library: **Assets → Create → UnityCoreKit → Audio → Audio Library**.
+2. Add an entry for each sound: a key, and either a clip or an Addressable clip. Each entry also has a volume and an optional random pitch change.
+3. Assign the library to the `CoreServiceInstaller`.
+
+```csharp
+var audio = Get<IAudioManager>();
+audio.PlayMusic("menu_theme");
+audio.PlaySfx("button_click");
+```
+
+- **Volumes follow the settings service.** Changing `ISettingsService.MusicVolume` or `SfxVolume` changes the volume immediately. `IAudioManager.SetMusicVolume` and `SetSfxVolume` change it for the current session only.
+- **Optional mixer:** assign an `AudioMixer` with `Music` and `SFX` groups. To control volume through the mixer, expose the group volumes as `MusicVolume` and `SfxVolume`. Without a mixer, volumes are applied to the audio sources directly.
+- **Addressable clips** load the first time they're played, so the first play starts a moment late. Use them for long music tracks, and direct clips for short sound effects.
+- **Voices:** up to 16 sound effects play at once by default (set on the installer). When all are busy, the oldest is cut off.
+- **App pause:** music pauses when the app goes to the background and resumes when it returns.
+- Playing a missing key logs one warning for that key and does nothing.
+- `PlayMusic` with the track that is already playing keeps it going instead of restarting it.
+
+`StubAudioManager` is still available, for example for tests. It logs calls and plays nothing.
 
 ## 🌍 Localization Service (Stub)
 
@@ -451,6 +486,7 @@ UnityCoreKit/
       Services/
       StubServices/
       DefaultServices/
+        Audio/
         Firebase/
       Events/
       UpdateManagers/
@@ -460,7 +496,11 @@ UnityCoreKit/
     UserInteractions/
       Unity/
       Services/
+  Tests/
+    Editor/
 ```
+
+Edit Mode tests live in `Tests/Editor`. Run them from **Window → General → Test Runner → EditMode**.
 
 ## 📜 License
 
