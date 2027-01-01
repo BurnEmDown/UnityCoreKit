@@ -1,5 +1,5 @@
 {
-    "name": "Firebase",
+    "name": "UnityCoreKit.Firebase",
     "rootNamespace": "",
     "references": [
         "GUID:7cb94ed5a24747ab86bc2de014db48fc",

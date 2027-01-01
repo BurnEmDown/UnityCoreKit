@@ -17,6 +17,7 @@ Breaking changes bump the major version.
 
 ### Changed
 - **Breaking:** `Loader` no longer registers services itself. Its prefab entries, base URL and API map moved to `CoreServiceInstaller`. If no installers are assigned, the `Loader` uses a default `CoreServiceInstaller`.
+- **Breaking:** Every assembly name now starts with `UnityCoreKit.` (`Core` is now `UnityCoreKit.Core`, `Utils` is now `UnityCoreKit.Utils`, and so on). Names like `Core`, `Utils` and `Editor` clashed with other assemblies that used the same name, and Unity requires assembly names to be unique. Your `.asmdef` references keep working if they use GUIDs, which is Unity's default. References by name must be updated. Namespaces are unchanged.
 - **Breaking:** `INetworkManager.GetApiStatus` takes a Newtonsoft `JToken` instead of `JSONObject`.
 - README setup instructions now describe service installers, and recommend tracking the stable `master` branch when adding the submodule.
 

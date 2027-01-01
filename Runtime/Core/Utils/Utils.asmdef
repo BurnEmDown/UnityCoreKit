@@ -1,5 +1,5 @@
 {
-    "name": "Utils",
+    "name": "UnityCoreKit.Utils",
     "rootNamespace": "",
     "references": [
         "GUID:0f1684146c884d45870c7b66c826fb24"
