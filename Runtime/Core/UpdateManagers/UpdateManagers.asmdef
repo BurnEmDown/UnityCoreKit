@@ -1,5 +1,5 @@
 {
-    "name": "UpdateManagers",
+    "name": "UnityCoreKit.UpdateManagers",
     "rootNamespace": "",
     "references": [
         "GUID:8935f667682f48cd902edc06463ef996",

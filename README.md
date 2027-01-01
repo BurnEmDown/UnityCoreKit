@@ -421,6 +421,7 @@ Service-Oriented Design
 
 Clean Assembly Definitions
 - Core, Utils, Services, Editor utilities, etc. are split into .asmdef files.
+- Every assembly name starts with `UnityCoreKit.` (for example `UnityCoreKit.Core`), so the kit's assemblies don't clash with your project's or other packages' assemblies.
 - Faster compiles and clear separation of runtime vs editor code.
 - Avoids accidental use of UnityEditor in runtime assemblies.
 
