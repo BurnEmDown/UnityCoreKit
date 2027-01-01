@@ -18,9 +18,11 @@ From your Unity project root (the folder that contains `Assets/`, `ProjectSettin
 ```bash
 cd /path/to/YourUnityProject
 
-git submodule add https://github.com/BurnEmDown/UnityCoreKit.git Assets/UnityCoreKit
+git submodule add -b master https://github.com/BurnEmDown/UnityCoreKit.git Assets/UnityCoreKit
 git commit -m "Add UnityCoreKit as submodule"
 ```
+`-b master` makes the submodule track the stable `master` branch. Active development happens on `dev` (the repo's default branch), which may contain unfinished work.
+
 This will create:
 ```
 YourUnityProject/
@@ -28,6 +30,13 @@ YourUnityProject/
     UnityCoreKit/   ← shared core code (submodule)
 ```
 Unity will compile everything in Assets/UnityCoreKit like normal scripts.
+
+To update to the latest stable version later:
+```bash
+git submodule update --remote Assets/UnityCoreKit
+git add Assets/UnityCoreKit
+git commit -m "Update UnityCoreKit"
+```
 
 ### 2️⃣ Install required Unity packages
 
@@ -66,72 +75,56 @@ using Core.Utils;
 ```
 in your own game code.
 
-### 4️⃣ Register services in your bootstrap/loader
-In your own Loader or bootstrap MonoBehaviour (created in your project), you can wire up UnityCoreKit services, for example:
-```
-using Core.Interfaces;
-using Core.Services;
-using Core.DefaultServices;
-using Core.StubServices;
+### 4️⃣ Register services with installers
+Services are registered by **service installers**: ScriptableObject assets that the `Loader` runs at startup.
+
+1. Create a bootstrap scene and put it first in **Build Settings** (index 0).
+2. Add an empty GameObject with the `Loader` component (`UnityCoreKit.Runtime.Bootstrap`).
+3. Create a core installer: **Assets → Create → UnityCoreKit → Installers → Core Services**. Set its prefab entries, base URL and API endpoints in the Inspector.
+4. Add the installer to the Loader's **Installers** list.
+
+If the list is empty, the Loader uses a default `CoreServiceInstaller`, so services are available with no setup at all.
+
+The Loader runs installers in list order. First it calls every installer's `Install()`, then it awaits every installer's `InitializeAsync()` one at a time, with a timeout so a slow SDK never blocks startup. **A later installer overrides services registered by an earlier one**, so put the core installer first.
+
+To add or replace services, create your own installer:
+```csharp
+using UnityCoreKit.Runtime.Bootstrap;
+using UnityCoreKit.Runtime.Core.Interfaces;
 using UnityEngine;
-using static Core.Services.CoreServices;
+using static UnityCoreKit.Runtime.Core.Services.CoreServices;
 
-public class Loader : MonoBehaviour
+[CreateAssetMenu(menuName = "MyGame/Installers/Game Services")]
+public class GameServiceInstaller : ServiceInstaller
 {
-    private void Awake()
+    public override void Install()
     {
-        DontDestroyOnLoad(gameObject);
+        // Replace the audio stub registered by CoreServiceInstaller
+        Register<IAudioManager>(new MyAudioManager());
 
-        // Core event system
-        Register<IEventsManager>(() => new EventsManager());
-        Register<IEventListenerManager>(() => new EventListenerManager(Get<IEventsManager>));
-        
-        // User Interactions Events Sub-system
-        Register<IUserInteractions>(new UserInteractionsService(Get<IEventsManager>()));
-
-        // Object factory (Addressables + prefab map)
-        var prefabMap = new System.Collections.Generic.Dictionary<string, GameObject>();
-        Register<IObjectFactory>(() => new CompositeFactory(
-            new AddressablesFactory(),
-            new PrefabFactory(prefabMap)));
-
-        // Pooling
-        Register<IPoolManager>(() => new PoolManager(Get<IObjectFactory>()));
-
-        // Save system
-        Register<ISaveSystem>(() => new JsonFileSaveSystem());
-
-        // Time, scenes, audio, localization
-        Register<ITimeService>(() => new DefaultTimeService());
-        Register<ISceneLoader>(() => new DefaultSceneLoader());
-        Register<IAudioManager>(() => new StubAudioManager());
-        Register<ILocalizationService>(() => new StubLocalizationService());
-
-        // Analytics / remote config / crash reporting (stubs by default)
-        Register<IAnalyticsService>(() => new StubAnalyticsService());
-        Register<IRemoteConfigService>(() => new StubRemoteConfigService());
-        Register<ICrashReportingService>(() => new StubCrashReportingService());
-
-        // Optionally: hook Firebase if present (not required)
-        // await FirebaseInitializer.InitializeAndOverrideServicesAsync();
+        // Register game-specific services
+        Register<IInventory>(new Inventory(Get<ISaveSystem>()));
     }
 }
-
 ```
-Adjust this to your project’s needs (e.g., real audio, real analytics, Firebase, etc.).
+Then add its asset to the Loader's list after the core installer.
+
+To continue startup once all installers are done (for example, to load the main menu), subclass `Loader` and override `OnInitComplete()`.
 
 ### 5️⃣ Use services in gameplay code
-```
-var audio = Services.Get<IAudioManager>();
+```csharp
+using static UnityCoreKit.Runtime.Core.Services.CoreServices;
+
+var audio = Get<IAudioManager>();
 audio.PlaySfx("button_click");
 
-var saves = Services.Get<ISaveSystem>();
+var saves = Get<ISaveSystem>();
 saves.Save("player", new PlayerData { Level = 3 });
 
-var events = Services.Get<IEventsManager>();
+var events = Get<IEventsManager>();
 events.InvokeEvent(GameEventType.LevelCompleted, null);
 
-var timeService = Services.Get<ITimeService>();
+var timeService = Get<ITimeService>();
 if (pauseRequested)
 {
     timeService.Pause();
@@ -398,13 +391,11 @@ Included:
 - FirebaseCrashReportingService (ICrashReportingService)
 - FirebaseRemoteConfigService (IRemoteConfigService)
 - FirebaseInitializer (central entry point)
+- FirebaseServiceInstaller (adds Firebase to the Loader's startup)
 
 Behavior
 
-If Firebase is installed and the scripting define FIREBASE_INSTALLED is set:
-```
-FirebaseInitializer.InitializeAndOverrideServicesAsync():
-```
+If Firebase is installed and the scripting define FIREBASE_INSTALLED is set, `FirebaseServiceInstaller` calls `FirebaseInitializer.InitializeAndOverrideServicesAsync()` during startup, which:
 - Checks Firebase dependencies
 - Registers Firebase-based Analytics, Crashlytics, and Remote Config services
 - Initializes Remote Config (defaults + fetch + activate)
@@ -417,13 +408,8 @@ If Firebase is not installed:
 Setup Steps
 
 1. Install Firebase packages (Analytics / Crashlytics / Remote Config).
-2. Add scripting define symbol:
-FIREBASE_INSTALLED
-
-3. In your bootstrap flow, call:
-```
-await FirebaseInitializer.InitializeAndOverrideServicesAsync();
-```
+2. If you installed Firebase through the Package Manager (`com.google.firebase.app`), `FIREBASE_INSTALLED` is defined for the Firebase assembly automatically. If you imported it as a `.unitypackage`, add `FIREBASE_INSTALLED` to **Project Settings → Player → Scripting Define Symbols**.
+3. Create **Assets → Create → UnityCoreKit → Installers → Firebase Services** and add it to the Loader's Installers list, **after** the core installer.
 
 Your gameplay code always uses the interfaces (IAnalyticsService, ICrashReportingService, IRemoteConfigService) and doesn’t need to care whether Firebase is present.
 
@@ -431,10 +417,11 @@ Your gameplay code always uses the interfaces (IAnalyticsService, ICrashReportin
 
 Service-Oriented Design
 - All core systems are accessed via interfaces.
-- Concrete implementations are registered in one place (e.g., a Loader/bootstrapper).
+- Concrete implementations are registered by service installers that the Loader runs at startup.
 
 Clean Assembly Definitions
 - Core, Utils, Services, Editor utilities, etc. are split into .asmdef files.
+- Every assembly name starts with `UnityCoreKit.` (for example `UnityCoreKit.Core`), so the kit's assemblies don't clash with your project's or other packages' assemblies.
 - Faster compiles and clear separation of runtime vs editor code.
 - Avoids accidental use of UnityEditor in runtime assemblies.
 
