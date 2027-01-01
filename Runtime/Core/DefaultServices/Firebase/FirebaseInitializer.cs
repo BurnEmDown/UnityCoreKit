@@ -2,6 +2,8 @@
 using Firebase;
 #endif
 using System.Threading.Tasks;
+using UnityCoreKit.Runtime.Core.Interfaces;
+using UnityCoreKit.Runtime.Core.Services;
 using Logger = UnityCoreKit.Runtime.Core.Utils.Logs.Logger;
 
 namespace UnityCoreKit.Runtime.Core.DefaultServices.Firebase
@@ -38,6 +40,8 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices.Firebase
     /// </list>
     ///
     /// <para><b>Typical usage:</b></para>
+    /// Add a <see cref="FirebaseServiceInstaller"/> to the Loader's installer list, after the
+    /// core installer. It calls this method during startup. To call it yourself:
     /// <code>
     /// // Called during startup, BEFORE loading the first game scene:
     /// await FirebaseInitializer.InitializeAndOverrideServicesAsync();
@@ -85,12 +89,12 @@ namespace UnityCoreKit.Runtime.Core.DefaultServices.Firebase
                 Logger.Log("[Firebase] Dependencies available, initializing services...");
 
                 // Replace stub services with Firebase implementations
-                Services.Register<IAnalyticsService>(new FirebaseAnalyticsService());
+                CoreServices.Register<IAnalyticsService>(new FirebaseAnalyticsService());
 
                 var remoteConfig = new FirebaseRemoteConfigService();
-                Services.Register<IRemoteConfigService>(remoteConfig);
+                CoreServices.Register<IRemoteConfigService>(remoteConfig);
 
-                Services.Register<ICrashReportingService>(new FirebaseCrashReportingService());
+                CoreServices.Register<ICrashReportingService>(new FirebaseCrashReportingService());
 
                 // Initialize remote config explicitly
                 await remoteConfig.InitializeAsync();

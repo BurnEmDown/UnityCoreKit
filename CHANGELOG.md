@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to UnityCoreKit are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
+Breaking changes bump the major version.
+
+## [Unreleased]
+
+### Added
+- **Service installers.** `ServiceInstaller` is a ScriptableObject base class that the `Loader` runs at startup. Installers run in list order, and later installers override services registered by earlier ones.
+- `CoreServiceInstaller` registers the default services and stubs that `Loader` used to register itself.
+- `FirebaseServiceInstaller` adds Firebase analytics, remote config and crash reporting to startup.
+- `ApiEndpointEntry`, an Inspector-friendly endpoint-name-to-path mapping for the network manager.
+- `FIREBASE_INSTALLED` is now defined automatically for the Firebase assembly when the `com.google.firebase.app` package is installed.
+- `FirebaseRemoteConfigService` accepts optional in-app default values in its constructor.
+- The `Loader` waits for each installer's `InitializeAsync` with a configurable timeout, so a slow SDK never blocks startup.
+
+### Changed
+- **Breaking:** `Loader` no longer registers services itself. Its prefab entries, base URL and API map moved to `CoreServiceInstaller`. If no installers are assigned, the `Loader` uses a default `CoreServiceInstaller`.
+- **Breaking:** `INetworkManager.GetApiStatus` takes a Newtonsoft `JToken` instead of `JSONObject`.
+- README setup instructions now describe service installers, and recommend tracking the stable `master` branch when adding the submodule.
+
+### Fixed
+- The API endpoint map was a `Dictionary` field that Unity can't serialize, so it was always empty. It's now a list of `ApiEndpointEntry` on `CoreServiceInstaller`.
+- The Firebase code path did not compile with `FIREBASE_INSTALLED` defined: `FirebaseInitializer` used a nonexistent `Services` class and was missing a reference to the service container, `FirebaseRemoteConfigService` used an undeclared `defaults` variable, and `Loader` called a nonexistent `FirebaseInitializer.InitializeAsync`.
+
+### Removed
+- `JSONObject` (LGPL-licensed). Use Newtonsoft.Json instead.
